@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Düsseldorf, above and below</title>
+<meta name="description" content="A 2½-hour walk and U-Bahn ride through Düsseldorf: Little Tokyo, the Desk of the Ruhr, Altbier culture, the Altstadt, the Rhine – and the tunnels that remade the city.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#111518);--ink:light-dark(#15181b,#eef1f3);--mut:light-dark(#5b646c,#9da7af);
+ --line:light-dark(#e3e6e9,#283036);--card:light-dark(#f4f6f7,#1a2024);
+ --red:light-dark(#c8102e,#ff5468);--ubahn:light-dark(#0b5cad,#5aa8ff);--me:#1a73e8;
+ --t-Global:light-dark(#c25e00,#ffae5c);--t-Economy:light-dark(#245a8c,#8cc1f0);--t-Rhineland:light-dark(#7a4a1d,#e0b07a);
+ --t-History:light-dark(#b0102a,#ff8a98);--t-Culture:light-dark(#7a3e9d,#d3a3f0);--t-Underground:light-dark(#0b6f7c,#6fd3e0)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* layout */
+.app{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(360px,1fr);height:100dvh}
+.mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0;background:var(--card)}
+.panel{overflow-y:auto;border-left:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+@media(max-width:860px){
+ .app{display:block;height:auto}
+ .mapwrap{height:42dvh;min-height:260px;position:sticky;top:0;z-index:5}
+ .panel{border-left:0}
+ .card{scroll-margin-top:calc(42dvh + 8px)}
+}
+
+/* header */
+.top{padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+.kicker{display:inline-block;background:var(--red);color:#fff;font:600 13px/1 Archivo,sans-serif;padding:6px 9px;border-radius:4px;margin-bottom:10px}
+.top h1{font-size:clamp(26px,4vw,34px);font-weight:800}
+.top p{margin:8px 0 0;color:var(--mut);font-size:15px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;color:var(--mut)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lw{width:26px;height:0;border-top:4px solid var(--red);border-radius:2px}
+.lr{width:26px;height:0;border-top:4px dashed var(--ubahn)}
+.lm{width:12px;height:12px;border-radius:50%;background:var(--me);box-shadow:0 0 0 3px rgba(26,115,232,.25)}
+.progress{margin-top:10px;font-size:13px;color:var(--mut)}
+
+/* map controls */
+.mapbtns{position:absolute;right:12px;bottom:12px;z-index:500;display:flex;flex-direction:column;gap:8px}
+.mapbtns button{min-height:44px;padding:0 14px;border-radius:999px;border:0;background:var(--bg);color:var(--ink);font-weight:600;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.mapbtns button.on{background:var(--me);color:#fff}
+.toast{position:absolute;left:12px;right:12px;top:12px;z-index:600;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;display:none}
+.toast.show{display:block}
+
+/* leaflet pins */
+.pin{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--bg);border:3px solid var(--red);color:var(--red);font:800 14px Archivo,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.pin.sel{background:var(--red);color:#fff;transform:scale(1.2)}
+.pin.done{border-color:#2e7d4f;color:#2e7d4f}
+.pin.done.sel{background:#2e7d4f;color:#fff}
+.pin.start{border-color:var(--ink);color:var(--ink);font-size:12px}
+.ust{display:grid;place-items:center;width:22px;height:22px;border-radius:4px;background:var(--ubahn);color:#fff;font:800 13px Archivo,sans-serif;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.leaflet-container{font:inherit}
+.leaflet-tooltip.rl{background:var(--ubahn);color:#fff;border:0;font-weight:600;font-size:12px;box-shadow:none}
+.leaflet-tooltip.rl::before{display:none}
+
+/* stop card */
+.card{padding:18px 20px 20px;border-bottom:1px solid var(--line)}
+.card .meta{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:var(--mut);font-weight:600;font-size:14px}
+.card .num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font:800 16px Archivo,sans-serif}
+.card h2{font-size:clamp(22px,3vw,28px)}
+.card .sub{color:var(--mut);font-weight:600;margin:4px 0 10px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tag{font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1.5px solid currentColor;white-space:nowrap}
+.card p{margin:0 0 10px}
+.box{border-radius:10px;padding:12px 14px;margin:12px 0;font-size:15px}
+.box b{display:block;font-size:13px;margin-bottom:3px}
+.box.under{background:light-dark(#e6f4f6,#12292d);border-left:4px solid var(--t-Underground)}
+.box.under b{color:var(--t-Underground)}
+.box.hook{background:light-dark(#fff4e8,#2b2116);border-left:4px solid var(--t-Global)}
+.box.hook b{color:var(--t-Global)}
+.box.ride{background:light-dark(#e8f1fb,#13212f);border-left:4px solid var(--ubahn)}
+.box.ride b{color:var(--ubahn)}
+.box.taste{background:light-dark(#fbf3ea,#261d14);border-left:4px solid var(--t-Rhineland)}
+.box.taste b{color:var(--t-Rhineland)}
+.dist{font-size:14px;color:var(--me);font-weight:600;margin:6px 0 0;min-height:1.2em}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px;text-decoration:none}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.ok{background:#2e7d4f;border-color:#2e7d4f;color:#fff}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:14px}
+.nav .btn{flex:1}
+.nav .btn:disabled{opacity:.4;cursor:default}
+
+/* list */
+.sec{padding:18px 20px}
+.sec h3{font-size:20px;margin-bottom:10px}
+.list{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+.list li{border-bottom:1px solid var(--line)}
+.list button{width:100%;display:grid;grid-template-columns:56px 34px minmax(0,1fr);gap:10px;align-items:center;text-align:left;background:none;border:0;padding:10px 2px;min-height:58px}
+.list .t{font:600 14px/1 Inter,sans-serif;color:var(--mut);white-space:nowrap}
+.list .n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--red);color:var(--red);font:800 14px Archivo,sans-serif}
+.list li.on .n{background:var(--red);color:#fff}
+.list li.done .n{border-color:#2e7d4f;color:#2e7d4f}
+.list .nm{font-weight:600;display:block}
+.list .sb{font-size:13px;color:var(--mut);display:block}
+.list li.ride button{grid-template-columns:56px 34px minmax(0,1fr);opacity:.9}
+.list li.ride .n{border-color:var(--ubahn);color:var(--ubahn);border-radius:6px;font-size:12px}
+
+/* underground timeline */
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tl .y{font:800 20px/1.2 Archivo,sans-serif;color:var(--t-Underground)}
+.tl b{display:block}
+.tl span{font-size:14px;color:var(--mut)}
+.foot{padding:16px 20px 28px;font-size:13px;color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="mapwrap">
+  <div id="map" role="region" aria-label="Map of the tour"></div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="mapbtns">
+   <button id="locBtn" aria-pressed="false">◎ Where am I?</button>
+   <button id="fitBtn">Whole route</button>
+  </div>
+ </div>
+
+ <div class="panel" id="panel">
+  <header class="top">
+   <span class="kicker">Wed 9 Dec 2026 · 09:00–11:30</span>
+   <h1>Düsseldorf, above and below</h1>
+   <p>Little Tokyo, the “Desk of the Ruhr”, Altbier, the Altstadt and the Rhine – and the tunnels that quietly remade the city. About 2.5 km on foot plus two short U-Bahn rides.</p>
+   <div class="legend">
+    <span><i class="lw"></i>Walk</span><span><i class="lr"></i>U-Bahn (schematic)</span><span><i class="lm"></i>You</span>
+   </div>
+   <div class="progress" id="progress"></div>
+  </header>
+
+  <section class="card" id="card" aria-live="polite"></section>
+
+  <section class="sec">
+   <h3>The route</h3>
+   <ol class="list" id="list"></ol>
+  </section>
+
+  <section class="sec">
+   <h3>Düsseldorf underground: four tunnels that remade the city</h3>
+   <p style="margin:0 0 10px;color:var(--mut);font-size:15px">Much of what you walk on today – the Rhine promenade, the square at Kö-Bogen, a calmer Schadowstraße – exists because traffic was moved below ground.</p>
+   <ol class="tl">
+    <li><div class="y">1981</div><div><b>The first Stadtbahn tunnel</b><span>Kennedydamm to Heinrich-Heine-Allee opened on 3 October 1981; the four-track tunnel on to the main station followed in 1988. You ride through it this morning.</span></div></li>
+    <li><div class="y">1993</div><div><b>Rheinufertunnel</b><span>About 2 km of federal road put under the riverbank, opened 15 December 1993. The old town got its river back.</span></div></li>
+    <li><div class="y">2015</div><div><b>Kö-Bogen tunnel</b><span>870 m of road tunnel replaced the 1962 elevated “Tausendfüßler”, demolished in 2013.</span></div></li>
+    <li><div class="y">2016</div><div><b>Wehrhahn line</b><span>3.4 km of new U-Bahn with six stations, each designed by architects together with an artist. Trams left the streets above.</span></div></li>
+   </ol>
+  </section>
+
+  <footer class="foot">
+   Times are planning values, not timetable data – check the Rheinbahn app for live departures. Map data © OpenStreetMap contributors. Stop positions are accurate to roughly 20–50 m; the U-Bahn lines are drawn schematically.
+  </footer>
+ </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const STOPS = [
+ {key:"start", label:"S", time:"09:00", name:"Hilton Düsseldorf", sub:"Start · Georg-Glock-Straße 20", lat:51.25058, lon:6.77087,
+  addr:"Hilton Düsseldorf, Georg-Glock-Straße 20, Düsseldorf", tags:["Underground"],
+  text:`Walk 6–7 minutes to the U-Bahn stop <b>Theodor-Heuss-Brücke</b> or <b>Golzheimer Platz</b>.`,
+  ride:`Take <b>U78 or U79</b> towards Düsseldorf Hbf and get off at <b>Oststraße</b> (about 10 minutes). Buy tickets for price level A before boarding, e.g. in the Rheinbahn app.`,
+  under:`Watch the windows: after Kennedydamm the train dives underground. This was Düsseldorf’s first Stadtbahn tunnel, opened on 3 October 1981; the tunnel through the centre to the main station followed in 1988.`},
+
+ {key:"tokyo", time:"09:20", name:"Little Tokyo", sub:"Immermannstraße", lat:51.22401, lon:6.78800,
+  addr:"Dae-Yang, Immermannstraße 21, Düsseldorf", tags:["Global","Economy"],
+  text:`From the 1950s on, Japanese trading houses and manufacturers picked Düsseldorf as their European base – close to the steel and machinery of the Ruhr. Today more than 6,000 Japanese people and around 400 Japanese companies are in the city; the wider region counts about 15,000 people of Japanese origin, one of the largest Japanese communities in Europe.`,
+  taste:`Dae-Yang (Immermannstraße 21, opens 09:00) sells <b>melon pan</b> – a sweet bun with a crisp cookie crust. Look out for <b>anpan</b> (red-bean paste) and <b>mochi</b> too.`},
+
+ {key:"schumacher", time:"09:40", name:"Brauerei Schumacher", sub:"Oststraße 123 · from the outside", lat:51.22190, lon:6.78620,
+  addr:"Brauerei Schumacher, Oststraße 123, Düsseldorf", tags:["Rhineland"],
+  text:`Your first taste of the Rhineland – from the pavement, it opens at 11:00. Schumacher has brewed here since 1838 and is the city’s oldest brewery tavern. It was the first to call its beer <b>Altbier</b>: “old” as in the old method – top-fermented like a British ale, not the newer bottom-fermented lager.`,
+  taste:`A Düsseldorf brewery is a social place: long wooden tables, small glasses, and waiters called <b>Köbes</b> who keep bringing fresh Alt until you put your beer mat on top of the glass.`},
+
+ {key:"stahlhof", time:"09:55", name:"Stahlhof", sub:"Bastionstraße 39 · the Desk of the Ruhr", lat:51.22083, lon:6.77579,
+  addr:"Stahlhof, Bastionstraße 39, Düsseldorf", tags:["Economy","History"],
+  text:`Built 1906–08 for the German Steelworks Association, a steel cartel founded in Düsseldorf in 1904. Coal and steel were produced in the Ruhr, but administered, financed and negotiated here – hence the nickname <b>“Schreibtisch des Ruhrgebiets”</b>, the Desk of the Ruhr. Next door on Breite Straße sat Vereinigte Stahlwerke (founded 1926), at times Europe’s largest steel producer in the 1930s.`,
+  hook:`<b>For France:</b> from 1923 to 1925, during the occupation of the Rhineland, the French general staff used this building.<br><b>For Britain:</b> after 1945 it housed the British military government. On 23 August 1946, Ordinance No. 46 – codename “Operation Marriage” – created the state of North Rhine-Westphalia here. Today it is the administrative court.`},
+
+ {key:"koe", time:"10:10", name:"Königsallee", sub:"Walk north along the canal to the Triton fountain", lat:51.22590, lon:6.77940,
+  addr:"Tritonenbrunnen, Königsallee, Düsseldorf", tags:["Economy"],
+  text:`The “Kö” follows the old city moat: when the fortifications were razed after 1801, the moat became a canal lined with trees. One side is banks, law firms and consultancies; the other fashion and jewellery. This is what replaced steel: finance, insurance and business services now produce about a third of local value added.`,
+  hook:`<b>Compare:</b> Via Montenapoleone, Rue du Faubourg Saint-Honoré, Bond Street – a luxury mile in a city that is not a national capital. Why here?`},
+
+ {key:"gg", time:"10:20", name:"Gustaf-Gründgens-Platz", sub:"Dreischeibenhaus · Schauspielhaus · Kö-Bogen II", lat:51.22715, lon:6.78247,
+  addr:"Gustaf-Gründgens-Platz, Düsseldorf", tags:["Economy","Culture","Underground"],
+  text:`Three eras in one view. The <b>Dreischeibenhaus</b> (1960) was built as headquarters of Phoenix-Rheinrohr, later Thyssen – the economic miracle in glass and steel. The white, curving <b>Schauspielhaus</b> (1970) is the city theatre. <b>Kö-Bogen II</b> (2020) carries roughly 8 km of hornbeam hedges on its sloping façade.`,
+  under:`Until 2013 an elevated highway, the “Tausendfüßler” (millipede, opened 1962), ran right across this spot. It was torn down and replaced by the 870 m Kö-Bogen road tunnel, fully open since November 2015. Only because the cars went underground could this square exist. Many locals fought to keep the listed flyover – would you have?`},
+
+ {key:"wehrhahn", time:"10:35", name:"U Schadowstraße", sub:"Wehrhahn line · art underground", lat:51.22611, lon:6.78194, ubahn:true,
+  addr:"U-Bahnhof Schadowstraße, Düsseldorf", tags:["Underground","Culture"],
+  text:`Go down into the station – it is worth it. The Wehrhahn line (3.4 km, six stations, opened February 2016) was built so the trams could leave the streets above. Each station was designed by architects together with an artist; here at Schadowstraße it is Ursula Damm. The New York Times headline at the opening: “Art and magic in a German metro”.`,
+  ride:`Take any <b>U71, U72, U73 or U83</b> heading towards Bilk – <b>one stop</b> to <b>Heinrich-Heine-Allee</b> (about 2 minutes). Look at that station too: artist Ralf Brög. Heinrich-Heine-Allee is the only station served by every Stadtbahn line.`},
+
+ {key:"bolker", time:"10:45", name:"Bolkerstraße", sub:"Heine’s birthplace · Zum Schlüssel", lat:51.22613, lon:6.77490,
+  addr:"Heinrich-Heine-Haus, Bolkerstraße 53, Düsseldorf", tags:["Culture","Rhineland","History"],
+  text:`Heinrich Heine was born at no. 53 on 13 December 1797. A few doors down is the brewery <b>Zum Schlüssel</b> (since 1850). Read the motto on its façade: <i>“Iss was gar ist. Trink was klar ist. Sag was wahr ist.”</i> – eat what is cooked, drink what is clear, say what is true. The Altstadt calls itself “the longest bar in the world”.`,
+  hook:`<b>For France:</b> in 1806 Düsseldorf became capital of Napoleon’s Grand Duchy of Berg. As a boy Heine saw Napoleon ride through the city in 1811. He later lived in Paris for 25 years and is buried in Montmartre.`},
+
+ {key:"markt", time:"10:55", name:"Marktplatz", sub:"Town hall · Jan Wellem", lat:51.22585, lon:6.77198,
+  addr:"Marktplatz, Düsseldorf", tags:["History"],
+  text:`The Renaissance town hall dates from the 1570s. In front rides Elector Johann Wilhelm, known as “Jan Wellem”, cast by Gabriel de Grupello. Around 1700 he made Düsseldorf a glittering court city. From 11:00 the Christmas market huts around the statue open.`,
+  hook:`<b>For Italy:</b> his wife was <b>Anna Maria Luisa de’ Medici</b>, the last of the Medici. She lived here from 1691 until his death in 1716. Back in Florence she left the Medici collections to the city in 1737, on condition that they never leave it – which is why the Uffizi treasures are still in Florence.`},
+
+ {key:"burg", time:"11:05", name:"Burgplatz & Rhine promenade", sub:"Schlossturm · river steps", lat:51.22739, lon:6.77108,
+  addr:"Burgplatz, Düsseldorf", tags:["History","Underground","Rhineland"],
+  text:`Düsseldorf began here: it became a town in 1288, after the Battle of Worringen. Of the palace only the tower survived the fire of 1872. The cartwheeling boy on the fountain is the city’s mascot. Walk down the steps to the river.`,
+  under:`You are standing on a roof. Until 1993 a busy federal road cut the old town off from the Rhine. The Rheinufertunnel (about 2 km, opened 15 December 1993) took the traffic below ground; for 1.2 km its two tubes are stacked on top of each other because the old town sits so close to the river. The motto: “Düsseldorf returns to the Rhine.”`},
+
+ {key:"uerige", time:"11:20", name:"Uerige", sub:"Berger Straße 1 · end of the tour", lat:51.22495, lon:6.77211,
+  addr:"Uerige, Berger Straße 1, Düsseldorf", tags:["Rhineland"],
+  text:`End at the best-known Altbier tavern in town, brewing since 1862. Lunch at 12:00 is nearby.`,
+  ride:`Back to the Hilton later: <b>U78 or U79</b> from Heinrich-Heine-Allee towards Messe / Duisburg, get off at Golzheimer Platz or Theodor-Heuss-Brücke.`}
+];
+
+// Route segments: walk = solid red, ride = dashed blue
+const RIDES = [
+ {pts:[[51.25058,6.77087],[51.2460,6.7745],[51.23528,6.77722],[51.22556,6.77639],[51.2216,6.7797],[51.22278,6.78667]], label:"U78/U79 · ~10 min"},
+ {pts:[[51.22611,6.78194],[51.2262,6.7790],[51.22556,6.77639]], label:"U71/72/73/83 · 1 stop"}
+];
+const WALKS = [
+ [[51.22278,6.78667],[51.22401,6.78800]],
+ [[51.22401,6.78800],[51.22278,6.78667],[51.22190,6.78620]],
+ [[51.22190,6.78620],[51.2209,6.7856],[51.2208,6.7800],[51.22083,6.77579]],
+ [[51.22083,6.77579],[51.2208,6.7798],[51.22590,6.77940]],
+ [[51.22590,6.77940],[51.2266,6.7808],[51.22715,6.78247]],
+ [[51.22715,6.78247],[51.22611,6.78194]],
+ [[51.22556,6.77639],[51.22613,6.77490]],
+ [[51.22613,6.77490],[51.2262,6.7740],[51.22585,6.77198]],
+ [[51.22585,6.77198],[51.22739,6.77108]],
+ [[51.22739,6.77108],[51.2268,6.7700],[51.2254,6.7692],[51.22495,6.77211]]
+];
+const USTATIONS = [["Oststraße",51.22278,6.78667],["Schadowstraße",51.22611,6.78194],["Heinrich-Heine-Allee",51.22556,6.77639]];
+
+const $ = id => document.getElementById(id);
+const card = $("card"), list = $("list"), toast = $("toast");
+let sel = 0, meLatLng = null, meMarker = null, meCircle = null, watching = false;
+
+let visited = new Set();
+try { visited = new Set(JSON.parse(localStorage.getItem("dus-tour-visited") || "[]")); } catch(e) {}
+const saveVisited = () => { try { localStorage.setItem("dus-tour-visited", JSON.stringify([...visited])); } catch(e) {} };
+
+// Map
+const map = L.map("map", {zoomControl:true}).setView([51.2262, 6.7790], 15);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+ maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+}).addTo(map);
+
+const red = "#c8102e", blue = "#0b5cad";
+WALKS.forEach(p => L.polyline(p, {color:red, weight:5, opacity:.85, lineCap:"round", lineJoin:"round"}).addTo(map));
+RIDES.forEach(r => {
+ const line = L.polyline(r.pts, {color:blue, weight:4, opacity:.9, dashArray:"8 8"}).addTo(map);
+ line.bindTooltip(r.label, {permanent:true, direction:"center", className:"rl"});
+});
+USTATIONS.forEach(([n,la,lo]) => L.marker([la,lo], {icon:L.divIcon({className:"", html:'<div class="ust">U</div>', iconSize:[22,22], iconAnchor:[11,11]}), keyboard:false, zIndexOffset:-100})
+ .bindTooltip("U " + n, {direction:"top", offset:[0,-10]}).addTo(map));
+
+const markers = STOPS.map((s,i) => {
+ const m = L.marker([s.lat, s.lon], {icon:pinIcon(i), title:s.name, riseOnHover:true}).addTo(map);
+ m.on("click", () => select(i, false));
+ return m;
+});
+function pinIcon(i){
+ const s = STOPS[i], cls = ["pin", i===0?"start":"", i===sel?"sel":"", visited.has(s.key)?"done":""].join(" ");
+ return L.divIcon({className:"", html:`<div class="${cls}">${s.label||i}</div>`, iconSize:[30,30], iconAnchor:[15,15]});
+}
+function refreshPins(){ markers.forEach((m,i) => { m.setIcon(pinIcon(i)); m.setZIndexOffset(i===sel?1000:0); }); }
+
+const allPts = STOPS.map(s => [s.lat, s.lon]);
+const cityPts = allPts.slice(1);
+function fitCity(){ map.fitBounds(L.latLngBounds(cityPts).pad(0.12)); }
+
+// Rendering
+function navUrl(s){ return "https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=" + encodeURIComponent(s.addr); }
+function tagHtml(t){ return `<span class="tag" style="color:var(--t-${t})">${t}</span>`; }
+
+function render(){
+ const s = STOPS[sel], i = sel, done = visited.has(s.key);
+ card.innerHTML = `
+  <div class="meta"><span class="num">${s.label||i}</span><span>${s.time}</span></div>
+  <h2>${s.name}</h2>
+  <div class="sub">${s.sub}</div>
+  <div class="tags">${s.tags.map(tagHtml).join("")}</div>
+  <p>${s.text}</p>
+  ${s.taste ? `<div class="box taste"><b>${s.key==="tokyo"?"Taste":"Rhineland"}</b>${s.taste}</div>` : ""}
+  ${s.hook ? `<div class="box hook"><b>Connections</b>${s.hook}</div>` : ""}
+  ${s.under ? `<div class="box under"><b>Underground</b>${s.under}</div>` : ""}
+  ${s.ride ? `<div class="box ride"><b>U-Bahn</b>${s.ride}</div>` : ""}
+  <div class="dist" id="dist"></div>
+  <div class="acts">
+   <a class="btn pri" href="${navUrl(s)}" target="_blank" rel="noopener">Walk there (Google Maps)</a>
+   <button class="btn ${done?"ok":""}" id="doneBtn" aria-pressed="${done}">${done?"✓ Visited":"Mark as visited"}</button>
+  </div>
+  <div class="nav">
+   <button class="btn" id="prevBtn" ${i?"":"disabled"}>← Previous</button>
+   <button class="btn" id="nextBtn" ${i<STOPS.length-1?"":"disabled"}>Next stop →</button>
+  </div>`;
+ [...list.children].forEach((li,k) => { li.classList.toggle("on", k===sel); li.classList.toggle("done", visited.has(STOPS[k].key)); });
+ $("progress").textContent = `${[...visited].filter(k => k!=="start").length} of ${STOPS.length-1} stops visited`;
+ updateDist();
+}
+
+function updateDist(){
+ const d = $("dist"); if (!d) return;
+ if (!meLatLng) { d.textContent = ""; return; }
+ const m = map.distance(meLatLng, [STOPS[sel].lat, STOPS[sel].lon]);
+ d.textContent = m < 40 ? "You are here." : `You are ${m < 1000 ? Math.round(m/10)*10 + " m" : (m/1000).toFixed(1) + " km"} away (straight line).`;
+}
+
+function select(i, fly = true){
+ if (i < 0 || i >= STOPS.length) return;
+ sel = i; refreshPins(); render();
+ try { history.replaceState(null, "", "#stop-" + i); } catch(e) {}
+ if (fly) map.flyTo([STOPS[i].lat, STOPS[i].lon], i===0 ? 15 : 17, {duration:.6});
+ if (window.matchMedia("(max-width:860px)").matches) card.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+list.innerHTML = STOPS.map((s,i) => `<li class="${s.ubahn?"ride":""}"><button data-i="${i}"><span class="t">${s.time}</span><span class="n">${s.ubahn?"U":(s.label||i)}</span><span><span class="nm">${s.name}</span><span class="sb">${s.sub}</span></span></button></li>`).join("");
+
+list.addEventListener("click", e => { const b = e.target.closest("[data-i]"); if (b) select(+b.dataset.i); });
+card.addEventListener("click", e => {
+ if (e.target.closest("#prevBtn")) select(sel-1);
+ else if (e.target.closest("#nextBtn")) select(sel+1);
+ else if (e.target.closest("#doneBtn")) {
+  const k = STOPS[sel].key; visited.has(k) ? visited.delete(k) : visited.add(k);
+  saveVisited(); refreshPins(); render();
+ }
+});
+$("fitBtn").addEventListener("click", fitCity);
+
+// GPS
+function showToast(msg){ toast.textContent = msg; toast.classList.add("show"); clearTimeout(showToast.t); showToast.t = setTimeout(() => toast.classList.remove("show"), 5000); }
+$("locBtn").addEventListener("click", () => {
+ if (!("geolocation" in navigator)) { showToast("This browser cannot share its location."); return; }
+ if (meLatLng) map.flyTo(meLatLng, 17, {duration:.6});
+ if (!watching) {
+  watching = true;
+  $("locBtn").classList.add("on"); $("locBtn").setAttribute("aria-pressed","true");
+  showToast("Looking for your position…");
+  map.locate({watch:true, enableHighAccuracy:true, setView:false, maximumAge:10000});
+ }
+});
+let firstFix = true;
+map.on("locationfound", e => {
+ meLatLng = e.latlng;
+ if (!meMarker) {
+  meCircle = L.circle(e.latlng, {radius:e.accuracy, color:"#1a73e8", weight:1, fillOpacity:.12}).addTo(map);
+  meMarker = L.circleMarker(e.latlng, {radius:8, color:"#fff", weight:3, fillColor:"#1a73e8", fillOpacity:1}).addTo(map);
+ } else { meMarker.setLatLng(e.latlng); meCircle.setLatLng(e.latlng).setRadius(e.accuracy); }
+ if (firstFix) { firstFix = false; toast.classList.remove("show"); map.flyTo(e.latlng, 17, {duration:.6}); }
+ updateDist();
+});
+map.on("locationerror", e => {
+ watching = false; $("locBtn").classList.remove("on"); $("locBtn").setAttribute("aria-pressed","false");
+ showToast(e.code === 1 ? "Location access was denied. Allow it for this site in your browser settings, then tap again." : "Your position isn’t available right now. Try again in the open air.");
+});
+
+// Start
+const h = /^#stop-(\d+)$/.exec(location.hash);
+sel = h ? Math.min(+h[1], STOPS.length-1) : 0;
+refreshPins(); render();
+if (h) map.setView([STOPS[sel].lat, STOPS[sel].lon], 17); else fitCity();
+}
+</script>
+</body>
+</html>
